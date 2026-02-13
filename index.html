@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SIZAR FIRST GAME TEST</title>
+
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: Arial, sans-serif;
+      touch-action: manipulation; /* beter voor mobiel */
+    }
+
+    #title {
+      position: fixed;
+      top: 18px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: white;
+      font-weight: 800;
+      letter-spacing: 1px;
+      font-size: 22px;
+      z-index: 5;
+      padding: 0 16px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.7);
+    }
+
+    #subtitle {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      z-index: 5;
+      padding: 0 16px;
+    }
+
+    #scoreBox {
+      position: fixed;
+      top: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 8px 14px;
+      border-radius: 999px;
+      z-index: 5;
+      font-size: 14px;
+      backdrop-filter: blur(6px);
+    }
+
+    #face {
+      position: absolute;
+      font-size: 72px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transform: translate(-50%, -50%);
+      will-change: left, top;
+    }
+
+    #hint {
+      position: fixed;
+      bottom: 22px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: rgba(255,255,255,0.7);
+      font-size: 14px;
+      z-index: 5;
+      padding: 0 16px;
+    }
+
+    /* Fullscreen overlay (jumpscare / end) */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #a30000;
+      z-index: 50;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #overlay h1 {
+      margin: 0;
+      color: white;
+      font-size: 44px;
+      line-height: 1.05;
+      text-shadow: 0 2px 16px rgba(0,0,0,0.6);
+    }
+
+    #overlay p {
+      margin-top: 16px;
+      color: rgba(255,255,255,0.9);
+      font-size: 16px;
+    }
+
+    #restartBtn {
+      margin-top: 20px;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="title">SIZAR FIRST GAME TEST</div>
+  <div id="subtitle">Tik op de smiley… maar wees snel 😈</div>
+  <div id="scoreBox">Score: <span id="score">0</span> | Highscore: <span id="high">0</span></div>
+
+  <div id="face" aria-label="smiley">🙂</div>
+  <div id="hint">Tip: werkt op gsm — tik met je duim</div>
+
+  <div id="overlay">
+    <div>
+      <h1>IK ZEI NIET KLIKKEN.</h1>
+      <p>Je score was: <b id="finalScore">0</b></p>
+      <button id="restartBtn">Opnieuw</button>
+    </div>
+  </div>
+
+  <script>
+    const face = document.getElementById("face");
+    const scoreEl = document.getElementById("score");
+    const highEl  = document.getElementById("high");
+    const overlay = document.getElementById("overlay");
+    const finalScoreEl = document.getElementById("finalScore");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // Highscore bewaren (werkt op gsm + pc)
+    let high = Number(localStorage.getItem("sizar_highscore") || 0);
+    highEl.textContent = high;
+
+    let score = 0;
+    let intervalMs = 750; // start snelheid
+    let moveTimer = null;
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function moveFace() {
+      // Zorg dat hij nooit buiten het scherm springt (mobiel-proof)
+      const padTop = 140; // ruimte voor titel/score
+      const padBottom = 80;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      // schatting van smiley grootte
+      const faceSize = 90;
+
+      const minX = faceSize * 0.6;
+      const maxX = w - faceSize * 0.6;
+
+      const minY = padTop;
+      const maxY = h - padBottom;
+
+      const x = clamp(Math.random() * w, minX, maxX);
+      const y = clamp(Math.random() * h, minY, maxY);
+
+      face.style.left = x + "px";
+      face.style.top  = y + "px";
+    }
+
+    function startGame() {
+      overlay.style.display = "none";
+      document.body.style.background = "#000";
+      face.textContent = "🙂";
+
+      score = 0;
+      intervalMs = 750;
+      scoreEl.textContent = score;
+
+      moveFace();
+
+      if (moveTimer) clearInterval(moveTimer);
+      moveTimer = setInterval(moveFace, intervalMs);
+    }
+
+    function speedUp() {
+      // elke 3 punten sneller -> wordt verslavend
+      if (score % 3 === 0) {
+        intervalMs = Math.max(260, intervalMs - 70);
+        clearInterval(moveTimer);
+        moveTimer = setInterval(moveFace, intervalMs);
+      }
+    }
+
+    function endGame() {
+      clearInterval(moveTimer);
+
+      if (score > high) {
+        high = score;
+        localStorage.setItem("sizar_highscore", String(high));
+        highEl.textContent = high;
+      }
+
+      finalScoreEl.textContent = score;
+      overlay.style.display = "flex";
+    }
+
+    // Mobiel: gebruik touchstart (sneller dan click)
+    face.addEventListener("touchstart", (e) => {
+      e.preventDefault(); // voorkomt dubbel-tap zoom / rare dingen
+      score++;
+      scoreEl.textContent = score;
+      speedUp();
+      moveFace();
+
+      // mini "schrik" effect: smiley verandert heel kort
+      face.textContent = (score % 5 === 0) ? "😈" : "🙂";
+
+      // Als je wil: na 20 punten laat hij "jumpscare" enden
+      if (score >= 20) endGame();
+    }, { passive: false });
+
+    // PC support (handig)
+    face.addEventListener("click", () => {
+      score++;
+      scoreEl.textContent = score;
+      speedUp();
+      moveFace();
+      face.textContent = (score % 5 === 0) ? "😈" : "🙂";
+      if (score >= 20) endGame();
+    });
+
+    // Als scherm draait (portrait/landscape) blijft hij correct
+    window.addEventListener("resize", () => {
+      moveFace();
+    });
+
+    restartBtn.addEventListener("click", startGame);
+
+    // Start meteen
+    startGame();
+  </script>
+</body>
+</html>
